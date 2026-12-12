@@ -14,8 +14,14 @@ Nautilus = None
 if __name__ != "__main__":  # the CLI runs from a timer and needs neither GTK nor a display
     try:
         import gi
-        gi.require_version("Nautilus", "4.0")
+        # nautilus-python selects the API version before it imports extensions.
+        if gi.get_required_version("Nautilus") is None:
+            try:
+                gi.require_version("Nautilus", "4.1")
+            except ValueError:
+                gi.require_version("Nautilus", "4.0")
         gi.require_version("Gtk", "4.0")
+        gi.require_version("Gdk", "4.0")
         from gi.repository import Gdk, Gio, GLib, GObject, Gtk, Nautilus
     except (ImportError, ValueError):  # tests must work without the bindings
         pass
@@ -224,7 +230,7 @@ def decorate():
     for window in Gtk.Window.list_toplevels():
         for widget in walk_mapped(window):
             kind = GObject.type_name(widget)
-            if kind == "NautilusGtkSidebarRow":
+            if kind in ("NautilusGtkSidebarRow", "NautilusSidebarRow"):
                 dress_sidebar_row(widget)
             elif kind in ("NautilusGridCell", "NautilusNameCell"):
                 hide_link_emblem(widget)

@@ -19,9 +19,12 @@ Finder-style colour tags for Nautilus (GNOME Files) on Ubuntu 24.04: right-click
 
 ## Install
 
-    unzip nautag-1.0.zip && cd nautag   # or clone the repo
+From a checkout of this repository, run:
+
     ./install.sh    # asks for sudo once if python3-nautilus is missing
-    nautilus -q     # restart Nautilus
+    nautilus -q     # quit Nautilus, then reopen Files
+
+Use the checkout on Nautilus 50. The 1.0 release archive only supports the Nautilus 4.0 extension API.
 
 - **Rename a tag:** right-click it in the sidebar → Rename.
 - **Untag:** right-click → Tags → the checked colour. Deleting the link in a tag folder is undone by the next sync, because the tag lives on the file.
