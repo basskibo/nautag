@@ -14,7 +14,7 @@ Finder-style colour tags for Nautilus (GNOME Files) on Ubuntu 24.04: right-click
 
 - **Seven Finder colours** in the right-click menu (Tags → Red, Orange, …), on one or many files and folders.
 - **Coloured dots** before the name in grid view and after it in list view.
-- **Tags in the sidebar**: click one to see everything with that tag, wherever it lives.
+- **Tags in the sidebar**: colour bookmarks appear under **Tags** below your other bookmarks. Click the heading to hide or show the colours, or click a colour to see everything with that tag.
 - **Tags stay on the file** (`user.xdg.tags` extended attribute, which Dolphin reads too), so they survive renames and moves.
 
 ## Install

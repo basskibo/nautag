@@ -114,10 +114,10 @@ class Tags(unittest.TestCase):
 
     def test_init_strips_old_emoji_labels_only(self):
         with open(ft.BOOKMARKS, "w", encoding="utf-8") as f:
-            f.write(f"file://{ft.TAG_ROOT}/blue 🔵 Plava\nfile://{ft.TAG_ROOT}/red top\nfile:///x 🔵 Moje\n")
+            f.write(f"file://{ft.TAG_ROOT}/blue 🔵 Plava\nfile:///x 🔵 Moje\nfile://{ft.TAG_ROOT}/red top\n")
         ft.init()
         lines = ft.read_text(ft.BOOKMARKS).splitlines()
-        self.assertEqual(lines[:3], [f"file://{ft.TAG_ROOT}/blue Blue", f"file://{ft.TAG_ROOT}/red top", "file:///x 🔵 Moje"])
+        self.assertEqual(lines[:3], ["file:///x 🔵 Moje", f"file://{ft.TAG_ROOT}/blue Blue", f"file://{ft.TAG_ROOT}/red top"])
         self.assertEqual(len(lines), 1 + len(ft.COLORS))
 
 

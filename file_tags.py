@@ -122,23 +122,27 @@ def init():
     os.makedirs(ICONS, exist_ok=True)
     os.makedirs(os.path.dirname(BOOKMARKS), exist_ok=True)
     lines = read_text(BOOKMARKS).splitlines() if os.path.exists(BOOKMARKS) else []
-    present = set()
-    for i, line in enumerate(lines):
+    tag_bookmarks = {}
+    other_bookmarks = []
+    for line in lines:
         uri, _, label = line.partition(" ")
         color = tag_color(uri)
         if color:
-            present.add(color)
             # Earlier versions put the emoji in the label and used Serbian defaults; user renames stay
             label = label.removeprefix(COLORS[color][0]).strip()
-            lines[i] = f"{uri} {COLORS[color][1] if not label or label in OLD_NAMES else label}"
+            tag_bookmarks[color] = COLORS[color][1] if not label or label in OLD_NAMES else label
+        else:
+            other_bookmarks.append(line)
     for color, (_, name, fill) in COLORS.items():
         os.makedirs(os.path.join(TAG_ROOT, color), exist_ok=True)
         with open(os.path.join(ICONS, f"emblem-tag-{color}.svg"), "w") as svg:
             svg.write(SVG.format(fill))
         if os.path.exists(os.path.join(OLD_EMBLEMS, f"emblem-tag-{color}.svg")):
             os.unlink(os.path.join(OLD_EMBLEMS, f"emblem-tag-{color}.svg"))
-        if color not in present:
-            lines.append(f"file://{TAG_ROOT}/{color} {name}")
+        tag_bookmarks.setdefault(color, name)
+    lines = other_bookmarks + [
+        f"file://{TAG_ROOT}/{color} {label}" for color, label in tag_bookmarks.items()
+    ]
     with open(BOOKMARKS + ".tmp", "w", encoding="utf-8") as out:
         out.write("\n".join(lines) + "\n")
     os.replace(BOOKMARKS + ".tmp", BOOKMARKS)  # a crash must not leave the user's bookmarks cut short
@@ -167,9 +171,83 @@ def walk_mapped(widget):
             child = child.get_next_sibling()
 
 
+def sidebar_row_color(row):
+    if row is not None and row.find_property("uri") is not None:
+        return tag_color(row.get_property("uri") or "")
+    return None
+
+
+def update_tag_rows(sidebar):
+    collapsed = sidebar.has_css_class("file-tags-collapsed")
+    previous_color = None
+    index = 0
+    while (row := sidebar.get_row_at_index(index)) is not None:
+        color = sidebar_row_color(row)
+        if color:
+            # Keep the first row mapped so GTK can display its section header.
+            first = not previous_color
+            row.set_visible(not collapsed or first)
+            if first or row.has_css_class("file-tags-header-only"):
+                header_only = collapsed and first
+                row.get_child().set_visible(not header_only)
+                row.set_activatable(not header_only)
+                row.set_selectable(not header_only)
+                if header_only:
+                    row.add_css_class("file-tags-header-only")
+                else:
+                    row.remove_css_class("file-tags-header-only")
+        previous_color = color
+        index += 1
+
+
+def toggle_tag_rows(button, row):
+    sidebar = row.get_parent()
+    if button.get_active():
+        sidebar.remove_css_class("file-tags-collapsed")
+    else:
+        sidebar.add_css_class("file-tags-collapsed")
+    update_tag_rows(sidebar)
+
+
+def sidebar_header(row, previous):
+    color = sidebar_row_color(row)
+    previous_color = sidebar_row_color(previous)
+    header = None
+    if color and not previous_color:
+        header = row.get_header()
+        if header is None or not header.has_css_class("file-tags-heading"):
+            header = Gtk.ToggleButton()
+            header.add_css_class("file-tags-heading")
+            header.add_css_class("flat")
+            heading = Gtk.Box(spacing=6)
+            arrow = Gtk.Image()
+            heading.append(arrow)
+            heading.append(Gtk.Label(label="Tags", css_classes=["heading"]))
+            header.set_child(heading)
+            expanded = not row.get_parent().has_css_class("file-tags-collapsed")
+            header.set_active(expanded)
+            arrow.set_from_icon_name("pan-down-symbolic" if expanded else "pan-end-symbolic")
+            header.connect("toggled", lambda button: arrow.set_from_icon_name(
+                "pan-down-symbolic" if button.get_active() else "pan-end-symbolic"))
+            header.connect("toggled", toggle_tag_rows, row)
+    elif previous is not None and (
+        (previous_color and not color)
+        or previous.get_property("section-type") != row.get_property("section-type")
+    ):
+        header = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+    row.set_header(header)
+
+
 def dress_sidebar_row(row):
-    color = tag_color(row.get_property("uri") or "")
+    color = sidebar_row_color(row)
     if color:
+        sidebar = row.get_parent()
+        if isinstance(sidebar, Gtk.ListBox):
+            if not sidebar.has_css_class("file-tags-sidebar"):
+                sidebar.set_header_func(sidebar_header)
+                sidebar.add_css_class("file-tags-sidebar")
+            if sidebar.has_css_class("file-tags-collapsed"):
+                update_tag_rows(sidebar)
         icon = Gio.ThemedIcon.new(f"emblem-tag-{color}")
         if not icon.equal(row.get_property("start-icon")):
             row.set_property("start-icon", icon)
@@ -221,6 +299,10 @@ def setup_display():
     provider = Gtk.CssProvider()
     # Emblems are 16px with a 10px dot; trim the padding so two tags do not squeeze the name into char wraps
     provider.load_from_string(".file-tag-row .sidebar-icon { opacity: 1; }"
+                              ".file-tags-heading { margin: 6px 6px 2px; }"
+                              ".file-tags-heading:checked { background: transparent; }"
+                              "row.file-tags-header-only { min-height: 0; padding: 0; "
+                              "margin: 0; border: 0; }"
                               ".file-tag-emblems > image { margin: 0 -3px; }")
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
 
